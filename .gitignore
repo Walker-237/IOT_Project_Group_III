@@ -1,0 +1,4 @@
+secrets.h
+.env
+dashboard/data/
+data/
