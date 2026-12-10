@@ -1,37 +1,58 @@
-MQTT TEST COMMANDS (PowerShell)
 FALL MONITOR - QUICK START
 ==========================
- 
-1) Plug in the RELAY ESP (broker code). Check the serial monitor (115200): "Broker listening".
+
+ONE-TIME SETUP (while the laptop still has internet)
+  - Install Python 3 (python.org) if needed, then in PowerShell:
+      py -m pip install paho-mqtt
+  - Put dashboard.py in your project folder.
+  - Buzzer on each sender: (+) -> GPIO 4, (-) -> GND rail.
+
+
+EVERY TIME
+1) Plug in the RELAY ESP (broker code). Serial monitor (115200): "Broker listening".
    - If it was unplugged, it restarts by itself; no re-upload needed.
- 
-2) Plug in the SENDER ESP(s) (sender_mpu6050 code), with the MPU6050 wired.
-   - Keep the sensor STILL for 2 seconds while it calibrates.
+
+2) Plug in the SENDER ESPs (sender_mpu6050 code: node01 and node02), MPU6050 wired.
+   - Keep each sensor STILL for 2 seconds while it calibrates.
    - The OLED shows "MQTT: CONNECTED" when it reached the relay.
- 
+
 3) Connect the laptop Wi-Fi to: FALL-MONITOR-BROKER   (password: fallmonitor123)
-   - The laptop has no internet while connected, that's normal.
- 
-4) Open PowerShell (window 1 = everything):
-   $env:Path += ";C:\Program Files\mosquitto"
-   mosquitto_sub -h 192.168.4.1 -p 1883 -i dashboard -t "iot/#" -v
- 
-5) Optional, PowerShell window 2 = only falls and rejected impacts:
-   $env:Path += ";C:\Program Files\mosquitto"
-   mosquitto_sub -h 192.168.4.1 -p 1883 -i dashboard2 -t "iot/fall/+/event" -t "iot/fall/+/candidate" -v
- 
-6) Test: drop the sensor (taped to a box) onto a cushion -> POSSIBLE_FALL.
-   Shake or tap it -> REJECTED (on the candidate topic).
- 
- 
+   - No internet while connected, that's normal.
+
+4) Start the dashboard (PowerShell, in the folder with dashboard.py):
+      py dashboard.py
+   - The browser opens http://localhost:8050 by itself.
+   - Click "Sound alarm: off" once to turn the PC alarm sound on.
+
+5) Test: drop a sensor (taped to a box) onto a cushion -> red POSSIBLE FALL banner,
+   node buzzer goes beep-beep until stopped. Stop it with "Stop alarm" on the dashboard
+   or the BOOT button on the node.
+   Shake or tap it -> appears under "Rejected impacts".
+
+6) STOP the dashboard with Ctrl+C in its PowerShell window (it disconnects cleanly).
+   Data is kept in fall_monitor.db; export CSVs from the links at the top of the page.
+
+
+DASHBOARD BUTTONS (per node)
+  Sound alarm  -> that node's buzzer goes beep-beep, repeating
+  Stop alarm   -> stops the buzzer and acknowledges any possible fall
+  BOOT button on the node -> also stops the alarm (works even without Wi-Fi)
+  Real fall / Not a fall (events table) -> ground truth for your confusion matrix
+  Buzzer only clicks instead of beeping? -> in the sender code set  #define BUZZER_PASSIVE 1
+
+
 IF SOMETHING FAILS
 ------------------
-- "mosquitto_sub is not recognized"    -> you forgot the $env:Path line in that window.
-- "identifier rejected"                -> two clients use the same -i name; change it.
-                                          (A sender that just rebooted can be refused ~15 s; it retries alone.)
-- "network protocol error"             -> press RST on the relay, then reconnect the laptop Wi-Fi.
-- Timeout / can't connect              -> laptop not on FALL-MONITOR-BROKER, or relay not powered.
-- Nothing arrives from a sender        -> check its serial monitor: "Connecting to broker ... OK"?
-- Relay was reset                      -> laptop Wi-Fi drops: reconnect it, then restart mosquitto_sub.
-- Ctrl+C stops mosquitto_sub.
- 
+- Dashboard says "Broker ... disconnected"  -> laptop not on FALL-MONITOR-BROKER, or relay off.
+- Node shows "offline"                      -> check that node's serial monitor / OLED.
+- Everything gets slow, nodes drop          -> a subscriber left the Wi-Fi without disconnecting.
+                                              Close any old mosquitto_sub windows (Ctrl+C) BEFORE
+                                              leaving the Wi-Fi, or press RST on the relay.
+- "identifier rejected"                     -> two clients use the same name; a node that just
+                                              rebooted can be refused ~15 s, it retries alone.
+- "network protocol error"                  -> press RST on the relay, reconnect the laptop Wi-Fi.
+- "No module named paho"                    -> py -m pip install paho-mqtt (needs internet).
+
+Watching raw messages without the dashboard (optional):
+   $env:Path += ";C:\Program Files\mosquitto"
+   mosquitto_sub -h 192.168.4.1 -p 1883 -i watcher -k 5 -t "iot/#" -v
