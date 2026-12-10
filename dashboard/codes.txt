@@ -1,0 +1,37 @@
+MQTT TEST COMMANDS (PowerShell)
+FALL MONITOR - QUICK START
+==========================
+ 
+1) Plug in the RELAY ESP (broker code). Check the serial monitor (115200): "Broker listening".
+   - If it was unplugged, it restarts by itself; no re-upload needed.
+ 
+2) Plug in the SENDER ESP(s) (sender_mpu6050 code), with the MPU6050 wired.
+   - Keep the sensor STILL for 2 seconds while it calibrates.
+   - The OLED shows "MQTT: CONNECTED" when it reached the relay.
+ 
+3) Connect the laptop Wi-Fi to: FALL-MONITOR-BROKER   (password: fallmonitor123)
+   - The laptop has no internet while connected, that's normal.
+ 
+4) Open PowerShell (window 1 = everything):
+   $env:Path += ";C:\Program Files\mosquitto"
+   mosquitto_sub -h 192.168.4.1 -p 1883 -i dashboard -t "iot/#" -v
+ 
+5) Optional, PowerShell window 2 = only falls and rejected impacts:
+   $env:Path += ";C:\Program Files\mosquitto"
+   mosquitto_sub -h 192.168.4.1 -p 1883 -i dashboard2 -t "iot/fall/+/event" -t "iot/fall/+/candidate" -v
+ 
+6) Test: drop the sensor (taped to a box) onto a cushion -> POSSIBLE_FALL.
+   Shake or tap it -> REJECTED (on the candidate topic).
+ 
+ 
+IF SOMETHING FAILS
+------------------
+- "mosquitto_sub is not recognized"    -> you forgot the $env:Path line in that window.
+- "identifier rejected"                -> two clients use the same -i name; change it.
+                                          (A sender that just rebooted can be refused ~15 s; it retries alone.)
+- "network protocol error"             -> press RST on the relay, then reconnect the laptop Wi-Fi.
+- Timeout / can't connect              -> laptop not on FALL-MONITOR-BROKER, or relay not powered.
+- Nothing arrives from a sender        -> check its serial monitor: "Connecting to broker ... OK"?
+- Relay was reset                      -> laptop Wi-Fi drops: reconnect it, then restart mosquitto_sub.
+- Ctrl+C stops mosquitto_sub.
+ 
